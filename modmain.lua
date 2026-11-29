@@ -13,8 +13,37 @@ local function GetBoolConfig(name, default_val)
     return val == true
 end
 
-local CFG_TREASURECHEST  = GetBoolConfig("treasurechest", true)
-local CFG_ICEBOX         = GetBoolConfig("icebox", true)
+-- 读取多档箱子尺寸配置（兼容旧版 true = 4x4, false = 原版 3x3，新增 "5x5"）
+local function GetChestModeConfig(name, default_mode)
+    local val = GetModConfigData(name)
+    if val == nil then
+        return default_mode
+    end
+    if val == "5x5" or val == 25 then
+        return "5x5"
+    elseif val == true or val == "4x4" or val == 16 then
+        return "4x4"
+    end
+    return false
+end
+
+-- 读取背包扩容配置（"all" = 含旋涡斗篷, "pure_only" = 仅纯背包, false = 关闭）
+local function GetBackpackModeConfig(name, default_mode)
+    local val = GetModConfigData(name)
+    if val == nil then
+        return default_mode
+    end
+    if val == "all" or val == true then
+        return "all"
+    elseif val == "pure_only" then
+        return "pure_only"
+    end
+    return false
+end
+
+local CFG_TREASURECHEST  = GetChestModeConfig("treasurechest", "4x4")
+local CFG_ICEBOX         = GetChestModeConfig("icebox", "4x4")
+local CFG_BACKPACKS      = GetBackpackModeConfig("backpacks", "all")
 local CFG_DRAGONFLYCHEST = GetBoolConfig("dragonflychest", false)
 local CFG_WATERCHEST     = GetBoolConfig("waterchest", false)
 local CFG_CORKCHEST      = GetBoolConfig("corkchest", false)
@@ -41,6 +70,31 @@ local function BuildGridSlotPos(cols, rows, step)
     return slots
 end
 
+local function BuildSideGridSlotPos(cols, rows, step_x, step_y, center_x, center_y)
+    local slots = {}
+    local half_x = (cols - 1) * 0.5
+    local half_y = (rows - 1) * 0.5
+    for row = 0, rows - 1 do
+        local y = center_y + (half_y - row) * step_y
+        for col = 0, cols - 1 do
+            local x = center_x + (col - half_x) * step_x
+            table.insert(slots, Vector3(x, y, 0))
+        end
+    end
+    return slots
+end
+
+local function BuildPack7SlotPos()
+    local slots = {}
+    for row = 0, 2 do
+        local y = 114 - row * 75
+        table.insert(slots, Vector3(-162, y, 0))
+        table.insert(slots, Vector3(-87, y, 0))
+    end
+    table.insert(slots, Vector3(-124.5, -111, 0))
+    return slots
+end
+
 -- 原版 3×3 (9格) → 4×4 (16格)
 local PRESET_4X4 = {
     slotpos = BuildGridSlotPos(4, 4, 75),
@@ -51,6 +105,18 @@ local PRESET_4X4 = {
     side_align_tip = 195,
     bg_scale_x = 1.30,
     bg_scale_y = 1.30,
+}
+
+-- 原版 3×3 (9格) → 5×5 (25格)
+local PRESET_5X5 = {
+    slotpos = BuildGridSlotPos(5, 5, 75),
+    animbank = "ui_chest_3x3",
+    animbuild = "ui_chest_3x3",
+    widgetpos = Vector3(0, 245, 0),
+    widgetpos_controller = Vector3(0, 245, 0),
+    side_align_tip = 235,
+    bg_scale_x = 1.62,
+    bg_scale_y = 1.62,
 }
 
 -- 原版 3×4 (12格) → 4×5 (20格)
@@ -77,6 +143,63 @@ local PRESET_2X5 = {
     bg_scale_y = 1.60,
 }
 
+-- 背包预设 A：3格 → 7格（哈姆雷特隐藏邮差包 mailpack）
+local PRESET_PACK_7 = {
+    slotpos = BuildPack7SlotPos(),
+    animbank = "ui_backpack_2x4",
+    animbuild = "ui_backpack_2x4",
+    widgetpos = Vector3(-5, -70, 0),
+}
+
+-- 背包预设 B：4格 (1×4) → 8格 (2×4，草编包 thatchpack，原生复用普通背包动画)
+local PRESET_PACK_2X4 = {
+    slotpos = BuildSideGridSlotPos(2, 4, 75, 75, -124.5, 1.5),
+    animbank = "ui_backpack_2x4",
+    animbuild = "ui_backpack_2x4",
+    widgetpos = Vector3(-5, -70, 0),
+}
+
+-- 背包预设 C：8格 (2×4) → 12格 (2×6，普通背包/保鲜包/海上麻袋/海盗包/厨师包，原生复用猪皮包动画)
+local PRESET_PACK_2X6 = {
+    slotpos = BuildSideGridSlotPos(2, 6, 75, 75, -124.5, -17.5),
+    animbank = "ui_piggyback_2x6",
+    animbuild = "ui_piggyback_2x6",
+    widgetpos = Vector3(-5, -90, 0),
+}
+
+-- 背包预设 D：10格 (2×5) → 14格 (2×7，哈姆雷特旋涡斗篷 armorvortexcloak，原生复用小偷包动画)
+local PRESET_PACK_2X7 = {
+    slotpos = BuildSideGridSlotPos(2, 7, 75, 75, -124.5, 15.0),
+    animbank = "ui_krampusbag_2x8",
+    animbuild = "ui_krampusbag_2x8",
+    widgetpos = Vector3(-5, -110, 0),
+}
+
+-- 背包预设 E：12格 (2×6) → 16格 (2×8，猪皮包 piggyback，整体 0.86x 微缩避让右上状态栏与右下地图按钮)
+local PRESET_PACK_2X8 = {
+    slotpos = BuildSideGridSlotPos(2, 8, 75, 75, -124.5, -18.0),
+    animbank = "ui_piggyback_2x6",
+    animbuild = "ui_piggyback_2x6",
+    widgetpos = Vector3(-14, -96, 0),
+    bg_scale_x = 1.00,
+    bg_scale_y = 1.28,
+    bg_pos_x = 0,
+    bg_pos_y = 5.0,
+    widget_scale_mult = 0.86,
+}
+
+-- 背包预设 F：14格 (2×7) → 18格 (3×6，坎普斯背包 krampus_sack，3列矩形保持 100% 原尺寸且上下零遮挡)
+local PRESET_PACK_3X6 = {
+    slotpos = BuildSideGridSlotPos(3, 6, 75, 75, -162.0, 15.0),
+    animbank = "ui_krampusbag_2x8",
+    animbuild = "ui_krampusbag_2x8",
+    widgetpos = Vector3(-5, -100, 0),
+    bg_scale_x = 1.38,
+    bg_scale_y = 0.88,
+    bg_pos_x = 9.8,
+    bg_pos_y = 1.8,
+}
+
 -- 跨本体 / RoG / SW / Hamlet 安全调整槽位数（避免本体/RoG 无 skipcheck 触发 assert 崩溃）
 local function SafeSetNumSlots(container, new_numslots)
     if container == nil then
@@ -91,7 +214,7 @@ end
 
 -- 为容器应用指定布局预设
 local function ApplyContainerPreset(inst, preset)
-    if inst == nil or inst.components == nil or inst.components.container == nil then
+    if inst == nil or preset == nil or inst.components == nil or inst.components.container == nil then
         return
     end
     local container = inst.components.container
@@ -100,9 +223,23 @@ local function ApplyContainerPreset(inst, preset)
     container.widgetanimbank = preset.animbank
     container.widgetanimbuild = preset.animbuild
     container.widgetpos = preset.widgetpos
-    container.widgetpos_controller = preset.widgetpos_controller
-    container.side_align_tip = preset.side_align_tip
-    container._ec_bg_scale = { preset.bg_scale_x, preset.bg_scale_y }
+    if preset.widgetpos_controller ~= nil then
+        container.widgetpos_controller = preset.widgetpos_controller
+    end
+    if preset.side_align_tip ~= nil then
+        container.side_align_tip = preset.side_align_tip
+    end
+    if preset.bg_scale_x ~= nil and preset.bg_scale_y ~= nil then
+        container._ec_bg_scale = { preset.bg_scale_x, preset.bg_scale_y }
+    else
+        container._ec_bg_scale = nil
+    end
+    if preset.bg_pos_x ~= nil and preset.bg_pos_y ~= nil then
+        container._ec_bg_pos = { preset.bg_pos_x, preset.bg_pos_y }
+    else
+        container._ec_bg_pos = nil
+    end
+    container._ec_widget_scale_mult = preset.widget_scale_mult
 end
 
 -- 缩容并安全迁移溢出格子的物品（先尝试放回剩余空位，放不下则安全掉落脚下）
@@ -162,38 +299,227 @@ local function ConsumeOnePerMatchingSlot(container, prefab_name, target_count)
 end
 
 -- ============================================================================
--- 2. ContainerWidget 背景动画等比缩放 Hook（全 DLC 通用）
---    复用原版 bganim 保留平滑开合动画，同时完美兼容「背包右键整理」空白区右键判定
+-- 2. UI 容器与整合背包适配（全 DLC 通用）
+--    • ContainerWidget:Open：复用原版 bganim 缩放/偏移并支持 2×8 猪皮包整体防遮挡微缩，
+--      完美兼容「背包右键整理」空白区右键判定与手柄缩放
+--    • InventoryBar:Rebuild：整合背包模式下若背包格数超出主物品栏（16/18格或薇勒12格栏），
+--      跨本体/RoG/SW/Hamlet 统一对齐下排槽位并按需扩展底板宽度
+--    • Container:OnLoad：背包缩容/关闭扩容后读档时，将溢出物品优先放入玩家物品栏或掉在玩家脚下，
+--      防止装备态背包尚未挂载时物品误掉落在世界原点 (0, 0, 0)
 -- ============================================================================
+local BASE_CONTAINER_WIDGET_SCALE = 0.6
+local INV_W = 68
+local INV_SEP = 12
+local INV_INTERSEP = 28
+
 AddClassPostConstruct("widgets/containerwidget", function(self)
+    local old_scaleto = self.ScaleTo
+    if type(old_scaleto) == "function" then
+        self.ScaleTo = function(cw, from, to, time, fn)
+            local mult = cw._ec_widget_scale_mult
+            if mult ~= nil and type(from) == "number" and type(to) == "number" then
+                return old_scaleto(cw, from * mult, to * mult, time, fn)
+            end
+            return old_scaleto(cw, from, to, time, fn)
+        end
+    end
+
     local old_open = self.Open
     self.Open = function(cw, container, doer, boatwidget)
         old_open(cw, container, doer, boatwidget)
+        local cont = (not boatwidget) and container and container.components and container.components.container or nil
+
+        local wmult = cont and cont._ec_widget_scale_mult or nil
+        if wmult ~= nil then
+            cw._ec_widget_scale_mult = wmult
+            local s = BASE_CONTAINER_WIDGET_SCALE * wmult
+            cw:SetScale(s, s, s)
+        elseif cw._ec_widget_scale_mult ~= nil then
+            cw._ec_widget_scale_mult = nil
+            cw:SetScale(BASE_CONTAINER_WIDGET_SCALE, BASE_CONTAINER_WIDGET_SCALE, BASE_CONTAINER_WIDGET_SCALE)
+        end
+
         if cw.bganim ~= nil then
-            local cont = container and container.components and container.components.container or nil
-            local scale = (not boatwidget) and cont and cont._ec_bg_scale or nil
+            local scale = cont and cont._ec_bg_scale or nil
             if scale ~= nil then
                 cw.bganim:SetScale(scale[1], scale[2], 1)
             else
                 local hscale = (cw.widgetinfo and cw.widgetinfo.hscale) or 1
                 cw.bganim:SetScale(hscale, 1, 1)
             end
+
+            local bg_pos = cont and cont._ec_bg_pos or nil
+            if bg_pos ~= nil then
+                cw.bganim:SetPosition(bg_pos[1], bg_pos[2], 0)
+            else
+                cw.bganim:SetPosition(0, 0, 0)
+            end
         end
     end
 end)
 
+AddClassPostConstruct("widgets/inventorybar", function(self)
+    local old_rebuild = self.Rebuild
+    self.Rebuild = function(inv, ...)
+        local ret = old_rebuild(inv, ...)
+        if inv.backpack ~= nil and inv.backpackinv ~= nil and inv.inv ~= nil then
+            local num_bp = #inv.backpackinv
+            local num_inv = #inv.inv
+            if num_bp > num_inv and num_inv > 0 then
+                local last_x = 0
+                for k = 1, num_bp do
+                    local slot = inv.backpackinv[k]
+                    if slot ~= nil then
+                        local x
+                        if k <= num_inv and inv.inv[k] ~= nil then
+                            x = inv.inv[k]:GetPosition().x
+                        elseif k == num_inv + 1 then
+                            x = last_x + INV_W + INV_INTERSEP
+                        else
+                            x = last_x + INV_W + INV_SEP
+                        end
+                        slot:SetPosition(x, 0, 0)
+                        last_x = x
+                    end
+                end
+
+                local first_slot = inv.backpackinv[1]
+                local last_slot = inv.backpackinv[num_bp]
+                if first_slot ~= nil and last_slot ~= nil then
+                    local first_x = first_slot:GetPosition().x
+                    local final_x = last_slot:GetPosition().x
+                    local bottom_span = (final_x - first_x) + INV_W
+                    local num_equip = inv.equipslotinfo and #inv.equipslotinfo or 3
+                    local num_intersep = math.floor(num_inv / 5) + 1
+                    local top_span = (num_inv + num_equip) * INV_W
+                        + (num_inv + num_equip - 2 - num_intersep) * INV_SEP
+                        + INV_INTERSEP * num_intersep
+
+                    if bottom_span > top_span then
+                        local center_shift = (first_x + final_x) * 0.5
+                        for k = 1, num_bp do
+                            local s = inv.backpackinv[k]
+                            if s ~= nil then
+                                local pos = s:GetPosition()
+                                s:SetPosition(pos.x - center_shift, pos.y, pos.z)
+                            end
+                        end
+                        local needed_scale = (1.15 * bottom_span) / 1480
+                        if inv.bg ~= nil and needed_scale > inv.bg:GetScale().x then
+                            inv.bg:SetScale(needed_scale, 1, 1)
+                        end
+                        if inv.bgcover ~= nil and needed_scale > inv.bgcover:GetScale().x then
+                            inv.bgcover:SetScale(needed_scale, 1, 1)
+                        end
+                    end
+                end
+            end
+        end
+        return ret
+    end
+end)
+
+local container_onload_hooked = false
+AddComponentPostInit("container", function(self)
+    if container_onload_hooked then
+        return
+    end
+    local mt = GLOBAL.getmetatable(self)
+    local cls = (type(mt) == "table" and mt.__index) or mt
+    if type(cls) ~= "table" or type(cls.OnLoad) ~= "function" then
+        return
+    end
+    container_onload_hooked = true
+
+    local old_onload = cls.OnLoad
+    cls.OnLoad = function(cont, data, newents)
+        local spawn_save_record = GLOBAL.SpawnSaveRecord
+        if cont.inst ~= nil
+            and cont.inst.components ~= nil
+            and cont.inst.components.inventoryitem ~= nil
+            and data ~= nil
+            and type(data.items) == "table"
+            and type(spawn_save_record) == "function"
+        then
+            local max_slots = cont.numslots or 0
+            local has_overflow_slot = false
+            local sorted_keys = {}
+            for k, _ in pairs(data.items) do
+                if type(k) == "number" then
+                    table.insert(sorted_keys, k)
+                    if k > max_slots then
+                        has_overflow_slot = true
+                    end
+                end
+            end
+
+            if has_overflow_slot then
+                table.sort(sorted_keys)
+                local pending_drop = {}
+                for _, k in ipairs(sorted_keys) do
+                    local v = data.items[k]
+                    if v ~= nil then
+                        local item = spawn_save_record(v, newents)
+                        if item ~= nil then
+                            local ok = cont:GiveItem(item, k, nil, false, true)
+                            if not ok and item:IsValid() then
+                                table.insert(pending_drop, item)
+                            end
+                        end
+                    end
+                end
+
+                if #pending_drop > 0 then
+                    cont.inst:DoTaskInTime(0, function(bag)
+                        local grand_owner = bag:IsValid()
+                            and bag.components ~= nil
+                            and bag.components.inventoryitem ~= nil
+                            and bag.components.inventoryitem:GetGrandOwner()
+                            or nil
+                        local owner_inv = grand_owner ~= nil
+                            and grand_owner.components ~= nil
+                            and grand_owner.components.inventory
+                            or nil
+                        local anchor = (grand_owner ~= nil and grand_owner:IsValid() and grand_owner)
+                            or (bag:IsValid() and bag)
+                            or nil
+
+                        for i = 1, #pending_drop do
+                            local overflow_item = pending_drop[i]
+                            if overflow_item ~= nil and overflow_item:IsValid() then
+                                if owner_inv ~= nil then
+                                    owner_inv:GiveItem(overflow_item)
+                                elseif anchor ~= nil and anchor.Transform ~= nil then
+                                    overflow_item.Transform:SetPosition(anchor.Transform:GetWorldPosition())
+                                    if overflow_item.components ~= nil and overflow_item.components.inventoryitem ~= nil then
+                                        overflow_item.components.inventoryitem:OnDropped(true)
+                                    end
+                                end
+                            end
+                        end
+                    end)
+                end
+                return
+            end
+        end
+        return old_onload(cont, data, newents)
+    end
+end)
+
 -- ============================================================================
--- 3. 常规箱子与冰箱（按配置开关独立注册）
+-- 3. 常规箱子与冰箱（支持 4×4 / 5×5 / 原版 3×3）
 -- ============================================================================
-if CFG_TREASURECHEST then
+if CFG_TREASURECHEST ~= false then
+    local chest_preset = (CFG_TREASURECHEST == "5x5") and PRESET_5X5 or PRESET_4X4
     AddPrefabPostInit("treasurechest", function(inst)
-        ApplyContainerPreset(inst, PRESET_4X4)
+        ApplyContainerPreset(inst, chest_preset)
     end)
 end
 
-if CFG_ICEBOX then
+if CFG_ICEBOX ~= false then
+    local icebox_preset = (CFG_ICEBOX == "5x5") and PRESET_5X5 or PRESET_4X4
     AddPrefabPostInit("icebox", function(inst)
-        ApplyContainerPreset(inst, PRESET_4X4)
+        ApplyContainerPreset(inst, icebox_preset)
     end)
 end
 
@@ -652,4 +978,50 @@ if CFG_RO_BIN then
     AddPrefabPostInit("ro_bin", function(inst)
         ApplyContainerPreset(inst, PRESET_4X4)
     end)
+end
+
+-- ============================================================================
+-- 8. 全 DLC 背包扩容（统一 +4 格，智能防遮挡布局）
+--    • 草编包 thatchpack：4 → 8格 (2×4)
+--    • 隐藏邮差包 mailpack：3 → 7格
+--    • 普通背包/保鲜包/海上麻袋/海盗包/厨师包：8 → 12格 (2×6)
+--    • 哈姆雷特旋涡斗篷 armorvortexcloak（仅 "all" 档）：10 → 14格 (2×7)
+--    • 猪皮包 piggyback：12 → 16格 (2×8，整体 0.86x 微缩避开右上状态栏与右下地图按钮)
+--    • 坎普斯背包 krampus_sack：14 → 18格 (3×6 矩形保持 100% 原大图标，上下零遮挡)
+-- ============================================================================
+if CFG_BACKPACKS ~= false then
+    AddPrefabPostInit("thatchpack", function(inst)
+        ApplyContainerPreset(inst, PRESET_PACK_2X4)
+    end)
+
+    AddPrefabPostInit("mailpack", function(inst)
+        ApplyContainerPreset(inst, PRESET_PACK_7)
+    end)
+
+    local packs_8_to_12 = {
+        "backpack",
+        "icepack",
+        "seasack",
+        "piratepack",
+        "spicepack",
+    }
+    for _, prefab in ipairs(packs_8_to_12) do
+        AddPrefabPostInit(prefab, function(inst)
+            ApplyContainerPreset(inst, PRESET_PACK_2X6)
+        end)
+    end
+
+    AddPrefabPostInit("piggyback", function(inst)
+        ApplyContainerPreset(inst, PRESET_PACK_2X8)
+    end)
+
+    AddPrefabPostInit("krampus_sack", function(inst)
+        ApplyContainerPreset(inst, PRESET_PACK_3X6)
+    end)
+
+    if CFG_BACKPACKS == "all" then
+        AddPrefabPostInit("armorvortexcloak", function(inst)
+            ApplyContainerPreset(inst, PRESET_PACK_2X7)
+        end)
+    end
 end
