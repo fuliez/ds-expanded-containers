@@ -37,17 +37,30 @@ local function GetBackpackModeConfig(name, default_mode)
     return false
 end
 
-local CFG_TREASURECHEST  = GetTierConfig("treasurechest", 1)
-local CFG_ICEBOX         = GetTierConfig("icebox", 1)
-local CFG_BACKPACKS      = GetBackpackModeConfig("backpacks", "all")
-local CFG_DRAGONFLYCHEST = GetTierConfig("dragonflychest", 0)
-local CFG_WATERCHEST     = GetTierConfig("waterchest", 0)
-local CFG_CORKCHEST      = GetTierConfig("corkchest", 0)
-local CFG_ROOTTRUNK      = GetTierConfig("roottrunk", 0)
-local CFG_WILD_CHESTS    = GetTierConfig("wild_chests", 0)
-local CFG_CHESTER        = GetTierConfig("chester", 0)
-local CFG_PACKIM         = GetTierConfig("packim", 0)
-local CFG_RO_BIN         = GetTierConfig("ro_bin", 0)
+-- 读取保鲜类背包独立扩容配置（"krampus_18" = 同扩容坎普斯 3×6 18格, false = 跟随通用背包设定）
+local function GetInsulatedBackpackModeConfig(name, default_mode)
+    local val = GetModConfigData(name)
+    if val == nil then
+        return default_mode
+    end
+    if val == "krampus_18" or val == true or val == 18 or val == "3x6" then
+        return "krampus_18"
+    end
+    return false
+end
+
+local CFG_TREASURECHEST       = GetTierConfig("treasurechest", 1)
+local CFG_ICEBOX              = GetTierConfig("icebox", 1)
+local CFG_BACKPACKS           = GetBackpackModeConfig("backpacks", "all")
+local CFG_INSULATED_BACKPACKS = GetInsulatedBackpackModeConfig("insulated_backpacks", false)
+local CFG_DRAGONFLYCHEST      = GetTierConfig("dragonflychest", 0)
+local CFG_WATERCHEST          = GetTierConfig("waterchest", 0)
+local CFG_CORKCHEST           = GetTierConfig("corkchest", 0)
+local CFG_ROOTTRUNK           = GetTierConfig("roottrunk", 0)
+local CFG_WILD_CHESTS         = GetTierConfig("wild_chests", 0)
+local CFG_CHESTER             = GetTierConfig("chester", 0)
+local CFG_PACKIM              = GetTierConfig("packim", 0)
+local CFG_RO_BIN              = GetTierConfig("ro_bin", 0)
 
 -- ============================================================================
 -- 1. 通用网格槽位与布局预设（居中对齐，保留原版开合动画）
@@ -219,7 +232,7 @@ local PRESET_PACK_2X8 = {
     widget_scale_mult = 0.86,
 }
 
--- 背包预设 F：14格 (2×7) → 18格 (3×6，坎普斯背包 krampus_sack，3列矩形保持 100% 原尺寸且上下零遮挡)
+-- 背包预设 F：18格 (3×6，坎普斯背包 krampus_sack 及开启 18 格选项时的保鲜类背包，3列矩形保持 100% 原尺寸且上下零遮挡)
 local PRESET_PACK_3X6 = {
     slotpos = BuildSideGridSlotPos(3, 6, 75, 75, -162.0, 15.0),
     animbank = "ui_krampusbag_2x8",
@@ -1051,10 +1064,13 @@ if PRESET_RO_BIN ~= nil then
 end
 
 -- ============================================================================
--- 8. 全 DLC 背包扩容（统一 +4 格，智能防遮挡布局）
+-- 8. 全 DLC 背包扩容（统一 +4 格，智能防遮挡布局；保鲜类背包另可独立扩至 3×6 18格）
 --    • 草编包 thatchpack：4 → 8格 (2×4)
 --    • 隐藏邮差包 mailpack：3 → 7格
---    • 普通背包/保鲜包/海上麻袋/海盗包/厨师包：8 → 12格 (2×6)
+--    • 普通背包 backpack / 海盗包 piratepack：8 → 12格 (2×6)
+--    • 保鲜类背包（保鲜包 icepack / 海上麻袋 seasack / 厨师包 spicepack）：
+--      默认跟随通用设定（原版 8格 / 通用+4 为 12格 2×6），
+--      开启 insulated_backpacks = "krampus_18" 后独立扩至 18格 (3×6，与扩容坎普斯一致)
 --    • 哈姆雷特旋涡斗篷 armorvortexcloak（仅 "all" 档）：10 → 14格 (2×7)
 --    • 猪皮包 piggyback：12 → 16格 (2×8，整体 0.86x 微缩避开右上状态栏与右下地图按钮)
 --    • 坎普斯背包 krampus_sack：14 → 18格 (3×6 矩形保持 100% 原大图标，上下零遮挡)
@@ -1068,14 +1084,11 @@ if CFG_BACKPACKS ~= false then
         ApplyContainerPreset(inst, PRESET_PACK_7)
     end)
 
-    local packs_8_to_12 = {
+    local standard_packs_8_to_12 = {
         "backpack",
-        "icepack",
-        "seasack",
         "piratepack",
-        "spicepack",
     }
-    for _, prefab in ipairs(packs_8_to_12) do
+    for _, prefab in ipairs(standard_packs_8_to_12) do
         AddPrefabPostInit(prefab, function(inst)
             ApplyContainerPreset(inst, PRESET_PACK_2X6)
         end)
@@ -1092,6 +1105,26 @@ if CFG_BACKPACKS ~= false then
     if CFG_BACKPACKS == "all" then
         AddPrefabPostInit("armorvortexcloak", function(inst)
             ApplyContainerPreset(inst, PRESET_PACK_2X7)
+        end)
+    end
+end
+
+local insulated_pack_preset = nil
+if CFG_INSULATED_BACKPACKS == "krampus_18" then
+    insulated_pack_preset = PRESET_PACK_3X6
+elseif CFG_BACKPACKS ~= false then
+    insulated_pack_preset = PRESET_PACK_2X6
+end
+
+if insulated_pack_preset ~= nil then
+    local insulated_packs = {
+        "icepack",
+        "seasack",
+        "spicepack",
+    }
+    for _, prefab in ipairs(insulated_packs) do
+        AddPrefabPostInit(prefab, function(inst)
+            ApplyContainerPreset(inst, insulated_pack_preset)
         end)
     end
 end
