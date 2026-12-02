@@ -1,30 +1,26 @@
 local Vector3 = GLOBAL.Vector3
 local GetWorld = GLOBAL.GetWorld
+local GetPlayer = GLOBAL.GetPlayer
 local SpawnPrefab = GLOBAL.SpawnPrefab
 local TUNING = GLOBAL.TUNING
 local FRAMES = GLOBAL.FRAMES
 
--- 读取布尔配置项（兼容 nil 回退默认值）
-local function GetBoolConfig(name, default_val)
+-- 读取容器扩容档位配置（0 = 原版, 1 = 一档扩容, 2 = 二档扩容；完全兼容旧版 false / true / "5x5"）
+local function GetTierConfig(name, default_tier)
     local val = GetModConfigData(name)
     if val == nil then
-        return default_val
+        return default_tier
     end
-    return val == true
-end
-
--- 读取多档箱子尺寸配置（兼容旧版 true = 4x4, false = 原版 3x3，新增 "5x5"）
-local function GetChestModeConfig(name, default_mode)
-    local val = GetModConfigData(name)
-    if val == nil then
-        return default_mode
+    if val == "tier2" or val == "5x5" or val == "6x5" or val == "3x6"
+        or val == 2 or val == 25 or val == 30 or val == 18
+    then
+        return 2
+    elseif val == true or val == "tier1" or val == "4x4" or val == "4x5" or val == "2x5"
+        or val == 1 or val == 16 or val == 20 or val == 10
+    then
+        return 1
     end
-    if val == "5x5" or val == 25 then
-        return "5x5"
-    elseif val == true or val == "4x4" or val == 16 then
-        return "4x4"
-    end
-    return false
+    return 0
 end
 
 -- 读取背包扩容配置（"all" = 含旋涡斗篷, "pure_only" = 仅纯背包, false = 关闭）
@@ -41,17 +37,17 @@ local function GetBackpackModeConfig(name, default_mode)
     return false
 end
 
-local CFG_TREASURECHEST  = GetChestModeConfig("treasurechest", "4x4")
-local CFG_ICEBOX         = GetChestModeConfig("icebox", "4x4")
+local CFG_TREASURECHEST  = GetTierConfig("treasurechest", 1)
+local CFG_ICEBOX         = GetTierConfig("icebox", 1)
 local CFG_BACKPACKS      = GetBackpackModeConfig("backpacks", "all")
-local CFG_DRAGONFLYCHEST = GetBoolConfig("dragonflychest", false)
-local CFG_WATERCHEST     = GetBoolConfig("waterchest", false)
-local CFG_CORKCHEST      = GetBoolConfig("corkchest", false)
-local CFG_ROOTTRUNK      = GetBoolConfig("roottrunk", false)
-local CFG_WILD_CHESTS    = GetBoolConfig("wild_chests", false)
-local CFG_CHESTER        = GetBoolConfig("chester", false)
-local CFG_PACKIM         = GetBoolConfig("packim", false)
-local CFG_RO_BIN         = GetBoolConfig("ro_bin", false)
+local CFG_DRAGONFLYCHEST = GetTierConfig("dragonflychest", 0)
+local CFG_WATERCHEST     = GetTierConfig("waterchest", 0)
+local CFG_CORKCHEST      = GetTierConfig("corkchest", 0)
+local CFG_ROOTTRUNK      = GetTierConfig("roottrunk", 0)
+local CFG_WILD_CHESTS    = GetTierConfig("wild_chests", 0)
+local CFG_CHESTER        = GetTierConfig("chester", 0)
+local CFG_PACKIM         = GetTierConfig("packim", 0)
+local CFG_RO_BIN         = GetTierConfig("ro_bin", 0)
 
 -- ============================================================================
 -- 1. 通用网格槽位与布局预设（居中对齐，保留原版开合动画）
@@ -119,7 +115,7 @@ local PRESET_5X5 = {
     bg_scale_y = 1.62,
 }
 
--- 原版 3×4 (12格) → 4×5 (20格)
+-- 原版 3×4 (12格) 一档 → 4×5 (20格)
 local PRESET_4X5 = {
     slotpos = BuildGridSlotPos(4, 5, 75),
     animbank = "ui_chester_shadow_3x4",
@@ -131,7 +127,19 @@ local PRESET_4X5 = {
     bg_scale_y = 1.25,
 }
 
--- 原版 1×4 (4格，软木桶) → 2×5 (10格)
+-- 原版 3×4 (12格) 二档 → 6×5 (30格，横向 6列×5行，100% 原大且与 5×5 等高不压人物)
+local PRESET_6X5 = {
+    slotpos = BuildGridSlotPos(6, 5, 75),
+    animbank = "ui_chest_3x3",
+    animbuild = "ui_chest_3x3",
+    widgetpos = Vector3(0, 245, 0),
+    widgetpos_controller = Vector3(0, 245, 0),
+    side_align_tip = 275,
+    bg_scale_x = 1.95,
+    bg_scale_y = 1.62,
+}
+
+-- 原版 1×4 (4格，软木桶) 一档 → 2×5 (10格)
 local PRESET_2X5 = {
     slotpos = BuildGridSlotPos(2, 5, 75),
     animbank = "ui_chest_3x3",
@@ -142,6 +150,29 @@ local PRESET_2X5 = {
     bg_scale_x = 0.72,
     bg_scale_y = 1.60,
 }
+
+-- 原版 1×4 (4格，软木桶) 二档 → 3×6 (18格，+2行2列，0.90x 微缩使占屏高度同 5×5)
+local PRESET_3X6 = {
+    slotpos = BuildGridSlotPos(3, 6, 75),
+    animbank = "ui_chester_shadow_3x4",
+    animbuild = "ui_chester_shadow_3x4",
+    widgetpos = Vector3(0, 245, 0),
+    widgetpos_controller = Vector3(0, 245, 0),
+    side_align_tip = 160,
+    bg_scale_x = 1.00,
+    bg_scale_y = 1.51,
+    widget_scale_mult = 0.90,
+}
+
+-- 按配置档位选择对应预设（0 = nil 原版, 1 = 一档, 2 = 二档）
+local function SelectTierPreset(tier, preset_tier1, preset_tier2)
+    if tier == 2 then
+        return preset_tier2
+    elseif tier == 1 then
+        return preset_tier1
+    end
+    return nil
+end
 
 -- 背包预设 A：3格 → 7格（哈姆雷特隐藏邮差包 mailpack）
 local PRESET_PACK_7 = {
@@ -304,8 +335,9 @@ end
 --      完美兼容「背包右键整理」空白区右键判定与手柄缩放
 --    • InventoryBar:Rebuild：整合背包模式下若背包格数超出主物品栏（16/18格或薇勒12格栏），
 --      跨本体/RoG/SW/Hamlet 统一对齐下排槽位并按需扩展底板宽度
---    • Container:OnLoad：背包缩容/关闭扩容后读档时，将溢出物品优先放入玩家物品栏或掉在玩家脚下，
---      防止装备态背包尚未挂载时物品误掉落在世界原点 (0, 0, 0)
+--    • Container:OnLoad：任意箱子/树根箱/背包降容或关闭扩容后读档时，按槽位序优先保留前排物品、
+--      尝试堆叠或迁入剩余空位，仍放不下的溢出物品安全转入玩家物品栏或掉落在容器/玩家脚下
+--      （防止装备态背包与隐藏在 (0, 0, 0) 的哈姆雷特共享主树根箱 roottrunk 误将溢出物掉在世界原点）
 -- ============================================================================
 local BASE_CONTAINER_WIDGET_SCALE = 0.6
 local INV_W = 68
@@ -435,8 +467,6 @@ AddComponentPostInit("container", function(self)
     cls.OnLoad = function(cont, data, newents)
         local spawn_save_record = GLOBAL.SpawnSaveRecord
         if cont.inst ~= nil
-            and cont.inst.components ~= nil
-            and cont.inst.components.inventoryitem ~= nil
             and data ~= nil
             and type(data.items) == "table"
             and type(spawn_save_record) == "function"
@@ -461,7 +491,8 @@ AddComponentPostInit("container", function(self)
                     if v ~= nil then
                         local item = spawn_save_record(v, newents)
                         if item ~= nil then
-                            local ok = cont:GiveItem(item, k, nil, false, true)
+                            local target_slot = (k <= max_slots) and k or nil
+                            local ok = cont:GiveItem(item, target_slot, nil, false, true)
                             if not ok and item:IsValid() then
                                 table.insert(pending_drop, item)
                             end
@@ -469,26 +500,49 @@ AddComponentPostInit("container", function(self)
                     end
                 end
 
+                if type(data.boatequipitems) == "table" and type(cont.Equip) == "function" then
+                    for _, v in pairs(data.boatequipitems) do
+                        local equip_item = spawn_save_record(v, newents)
+                        if equip_item ~= nil then
+                            cont:Equip(equip_item, false)
+                        end
+                    end
+                end
+
                 if #pending_drop > 0 then
-                    cont.inst:DoTaskInTime(0, function(bag)
-                        local grand_owner = bag:IsValid()
-                            and bag.components ~= nil
-                            and bag.components.inventoryitem ~= nil
-                            and bag.components.inventoryitem:GetGrandOwner()
-                            or nil
-                        local owner_inv = grand_owner ~= nil
-                            and grand_owner.components ~= nil
-                            and grand_owner.components.inventory
-                            or nil
-                        local anchor = (grand_owner ~= nil and grand_owner:IsValid() and grand_owner)
-                            or (bag:IsValid() and bag)
-                            or nil
+                    cont.inst:DoTaskInTime(0, function(ent)
+                        local is_inv_item = ent:IsValid()
+                            and ent.components ~= nil
+                            and ent.components.inventoryitem ~= nil
+                        local is_hidden_roottrunk = ent:IsValid() and ent.prefab == "roottrunk"
+
+                        local target_inv = nil
+                        local anchor = nil
+                        if is_inv_item then
+                            local grand_owner = ent.components.inventoryitem:GetGrandOwner()
+                            if grand_owner ~= nil and grand_owner:IsValid() then
+                                target_inv = grand_owner.components and grand_owner.components.inventory or nil
+                                anchor = grand_owner
+                            else
+                                anchor = ent
+                            end
+                        elseif is_hidden_roottrunk then
+                            local player = GetPlayer ~= nil and GetPlayer() or nil
+                            if player ~= nil and player:IsValid() then
+                                target_inv = player.components and player.components.inventory or nil
+                                anchor = player
+                            else
+                                anchor = ent
+                            end
+                        elseif ent:IsValid() then
+                            anchor = ent
+                        end
 
                         for i = 1, #pending_drop do
                             local overflow_item = pending_drop[i]
                             if overflow_item ~= nil and overflow_item:IsValid() then
-                                if owner_inv ~= nil then
-                                    owner_inv:GiveItem(overflow_item)
+                                if target_inv ~= nil then
+                                    target_inv:GiveItem(overflow_item)
                                 elseif anchor ~= nil and anchor.Transform ~= nil then
                                     overflow_item.Transform:SetPosition(anchor.Transform:GetWorldPosition())
                                     if overflow_item.components ~= nil and overflow_item.components.inventoryitem ~= nil then
@@ -507,63 +561,72 @@ AddComponentPostInit("container", function(self)
 end)
 
 -- ============================================================================
--- 3. 常规箱子与冰箱（支持 4×4 / 5×5 / 原版 3×3）
+-- 3. 常规箱子与冰箱（全部支持 原版 / 一档 / 二档 三档自由切换）
 -- ============================================================================
-if CFG_TREASURECHEST ~= false then
-    local chest_preset = (CFG_TREASURECHEST == "5x5") and PRESET_5X5 or PRESET_4X4
+local PRESET_TREASURECHEST = SelectTierPreset(CFG_TREASURECHEST, PRESET_4X4, PRESET_5X5)
+if PRESET_TREASURECHEST ~= nil then
     AddPrefabPostInit("treasurechest", function(inst)
-        ApplyContainerPreset(inst, chest_preset)
+        ApplyContainerPreset(inst, PRESET_TREASURECHEST)
     end)
 end
 
-if CFG_ICEBOX ~= false then
-    local icebox_preset = (CFG_ICEBOX == "5x5") and PRESET_5X5 or PRESET_4X4
+local PRESET_ICEBOX = SelectTierPreset(CFG_ICEBOX, PRESET_4X4, PRESET_5X5)
+if PRESET_ICEBOX ~= nil then
     AddPrefabPostInit("icebox", function(inst)
-        ApplyContainerPreset(inst, icebox_preset)
+        ApplyContainerPreset(inst, PRESET_ICEBOX)
     end)
 end
 
-if CFG_DRAGONFLYCHEST then
+local PRESET_DRAGONFLYCHEST = SelectTierPreset(CFG_DRAGONFLYCHEST, PRESET_4X5, PRESET_6X5)
+if PRESET_DRAGONFLYCHEST ~= nil then
     AddPrefabPostInit("dragonflychest", function(inst)
-        ApplyContainerPreset(inst, PRESET_4X5)
+        ApplyContainerPreset(inst, PRESET_DRAGONFLYCHEST)
     end)
 end
 
-if CFG_WATERCHEST then
+local PRESET_WATERCHEST = SelectTierPreset(CFG_WATERCHEST, PRESET_4X4, PRESET_5X5)
+if PRESET_WATERCHEST ~= nil then
     AddPrefabPostInit("waterchest", function(inst)
-        ApplyContainerPreset(inst, PRESET_4X4)
+        ApplyContainerPreset(inst, PRESET_WATERCHEST)
     end)
 end
 
-if CFG_CORKCHEST then
+local PRESET_CORKCHEST = SelectTierPreset(CFG_CORKCHEST, PRESET_2X5, PRESET_3X6)
+if PRESET_CORKCHEST ~= nil then
     AddPrefabPostInit("corkchest", function(inst)
-        ApplyContainerPreset(inst, PRESET_2X5)
+        ApplyContainerPreset(inst, PRESET_CORKCHEST)
     end)
 end
 
 -- 哈姆雷特共享树根箱：必须同时扩容隐藏主容器 roottrunk 与实体子箱 roottrunk_child
-if CFG_ROOTTRUNK then
+local PRESET_ROOTTRUNK = SelectTierPreset(CFG_ROOTTRUNK, PRESET_4X5, PRESET_6X5)
+if PRESET_ROOTTRUNK ~= nil then
     AddPrefabPostInit("roottrunk", function(inst)
-        ApplyContainerPreset(inst, PRESET_4X5)
+        ApplyContainerPreset(inst, PRESET_ROOTTRUNK)
     end)
     AddPrefabPostInit("roottrunk_child", function(inst)
-        ApplyContainerPreset(inst, PRESET_4X5)
+        ApplyContainerPreset(inst, PRESET_ROOTTRUNK)
     end)
 end
 
 -- ============================================================================
 -- 4. 野外与 Boss 宝箱合集（排除取空即沉的海难章鱼王宝箱 octopuschest）
+--    • 一档：9格箱 → 4×4 (16格)，犀牛箱 → 4×5 (20格)
+--    • 二档：9格箱 → 5×5 (25格)，犀牛箱 → 6×5 (30格)
 -- ============================================================================
-if CFG_WILD_CHESTS then
-    local wild_4x4 = { "pandoraschest", "skullchest", "luggagechest", "krakenchest" }
-    for _, prefab in ipairs(wild_4x4) do
+if CFG_WILD_CHESTS > 0 then
+    local wild_base_preset = SelectTierPreset(CFG_WILD_CHESTS, PRESET_4X4, PRESET_5X5)
+    local wild_large_preset = SelectTierPreset(CFG_WILD_CHESTS, PRESET_4X5, PRESET_6X5)
+
+    local wild_9slot_chests = { "pandoraschest", "skullchest", "luggagechest", "krakenchest" }
+    for _, prefab in ipairs(wild_9slot_chests) do
         AddPrefabPostInit(prefab, function(inst)
-            ApplyContainerPreset(inst, PRESET_4X4)
+            ApplyContainerPreset(inst, wild_base_preset)
         end)
     end
 
     AddPrefabPostInit("minotaurchest", function(inst)
-        ApplyContainerPreset(inst, PRESET_4X5)
+        ApplyContainerPreset(inst, wild_large_preset)
     end)
 
     -- 哈姆雷特蜂蜜箱：原版 RefreshAntChestBuild 硬编码仅扫描 1..9 格，补全全槽位扫描
@@ -605,7 +668,7 @@ if CFG_WILD_CHESTS then
     end
 
     AddPrefabPostInit("antchest", function(inst)
-        ApplyContainerPreset(inst, PRESET_4X4)
+        ApplyContainerPreset(inst, wild_base_preset)
         inst:ListenForEvent("itemget", function() RefreshAntChestBuildAllSlots(inst) end)
         inst:ListenForEvent("itemlose", function() RefreshAntChestBuildAllSlots(inst) end)
         inst:DoTaskInTime(0.05, RefreshAntChestBuildAllSlots)
@@ -613,18 +676,21 @@ if CFG_WILD_CHESTS then
 end
 
 -- ============================================================================
--- 5. 切斯特（chester）：普通/冰切 4×4，暗影切斯特 4×5
+-- 5. 切斯特（chester）：一档 普通/冰切 4×4 + 影切 4×5；二档 普通/冰切 5×5 + 影切 6×5
 --    • 保持原版 9 格升级成本（满月夜晚，箱内全为蓝宝石或梦魇燃料且占满至少 9 格，无杂物）
---    • 升级仅消耗 9 个对应材料（每格扣 1 个），放满 16 格也可正常触发并保留多余材料
+--    • 升级仅消耗 9 个对应材料（每格扣 1 个），放满 16/25 格也可正常触发并保留多余材料
 --    • 规避原版 MorphShadowChester 调用 SetNumSlots(12) 在本体/RoG 触发 assert 崩溃
 -- ============================================================================
-if CFG_CHESTER then
+if CFG_CHESTER > 0 then
+    local chester_base_preset = SelectTierPreset(CFG_CHESTER, PRESET_4X4, PRESET_5X5)
+    local chester_shadow_preset = SelectTierPreset(CFG_CHESTER, PRESET_4X5, PRESET_6X5)
+
     local function ApplyShadowChesterExpanded(inst)
         if inst.components.container and inst.components.container:IsOpen() then
             inst.components.container:Close()
         end
         inst:AddTag("spoiler")
-        ApplyContainerPreset(inst, PRESET_4X5)
+        ApplyContainerPreset(inst, chester_shadow_preset)
 
         local leader = inst.components.follower and inst.components.follower.leader or nil
         if leader ~= nil and leader.MorphShadowEyebone ~= nil then
@@ -641,7 +707,7 @@ if CFG_CHESTER then
     local function ApplySnowChesterExpanded(inst)
         inst:AddTag("fridge")
         inst:AddTag("lowcool")
-        ApplyContainerPreset(inst, PRESET_4X4)
+        ApplyContainerPreset(inst, chester_base_preset)
 
         local leader = inst.components.follower and inst.components.follower.leader or nil
         if leader ~= nil and leader.MorphSnowEyebone ~= nil then
@@ -656,7 +722,7 @@ if CFG_CHESTER then
     end
 
     AddPrefabPostInit("chester", function(inst)
-        ApplyContainerPreset(inst, PRESET_4X4)
+        ApplyContainerPreset(inst, chester_base_preset)
 
         inst.CanMorph = function(self)
             local world = GetWorld()
@@ -739,12 +805,15 @@ if CFG_CHESTER then
 end
 
 -- ============================================================================
--- 6. 海难鹈鹕（packim）：普通/火鹈鹕 4×4，胖鹈鹕 4×5
---    • 胖鹈鹕升级避免原版 SetNumSlots(12) 断言崩溃并正确扩容至 4×5 (20格)
---    • 胖鹈鹕饿瘦/变火鹈鹕时缩容回 4×4 (16格)，自动安全迁移第 17~20 格溢出物品
+-- 6. 海难鹈鹕（packim）：一档 普通/火鹈鹕 4×4 + 胖鹈鹕 4×5；二档 普通/火鹈鹕 5×5 + 胖鹈鹕 6×5
+--    • 胖鹈鹕升级避免原版 SetNumSlots(12) 断言崩溃并正确扩容至 4×5 (20格) / 6×5 (30格)
+--    • 胖鹈鹕饿瘦/变火鹈鹕时缩容回 4×4 (16格) / 5×5 (25格)，自动安全迁移溢出格子物品
 --    • 火鹈鹕变身保持原版 9 格黑曜石成本（无杂物且至少占 9 格，仅消耗 9 个黑曜石）
 -- ============================================================================
-if CFG_PACKIM then
+if CFG_PACKIM > 0 then
+    local packim_base_preset = SelectTierPreset(CFG_PACKIM, PRESET_4X4, PRESET_5X5)
+    local packim_fat_preset = SelectTierPreset(CFG_PACKIM, PRESET_4X5, PRESET_6X5)
+
     local function BuildFatSounds(base_sounds)
         local fat = {}
         if base_sounds ~= nil then
@@ -768,10 +837,10 @@ if CFG_PACKIM then
         local normal_sounds = inst.sounds
         local fat_sounds = BuildFatSounds(normal_sounds)
 
-        ApplyContainerPreset(inst, PRESET_4X4)
+        ApplyContainerPreset(inst, packim_base_preset)
 
         local function ApplyFatPackimExpanded(self)
-            ApplyContainerPreset(self, PRESET_4X5)
+            ApplyContainerPreset(self, packim_fat_preset)
             self.PackimState = "FAT"
             self.firehunger = 0
             if self.MiniMapEntity then
@@ -782,7 +851,7 @@ if CFG_PACKIM then
         end
 
         local function ApplyFirePackimExpanded(self)
-            ShrinkAndMigrateOverflow(self, PRESET_4X4)
+            ShrinkAndMigrateOverflow(self, packim_base_preset)
             self.PackimState = "FIRE"
             if self.MiniMapEntity then
                 self.MiniMapEntity:SetIcon("packim_fire.png")
@@ -803,7 +872,7 @@ if CFG_PACKIM then
         end
 
         local function ApplyNormalPackimExpanded(self)
-            ShrinkAndMigrateOverflow(self, PRESET_4X4)
+            ShrinkAndMigrateOverflow(self, packim_base_preset)
             self.PackimState = "NORMAL"
             self.firehunger = 0
             if self.components.hunger then
@@ -841,7 +910,7 @@ if CFG_PACKIM then
             return false
         end
 
-        -- 接管吃鱼/烤制内容逻辑，确保升级胖鹈鹕走 4×5 扩容分支
+        -- 接管吃鱼/烤制内容逻辑，确保升级胖鹈鹕走 4×5 / 6×5 扩容分支
         inst.tryeat = function(self)
             local dideat = false
             local container = self.components and self.components.container or nil
@@ -937,7 +1006,7 @@ if CFG_PACKIM then
             return dideat
         end
 
-        -- 接管胖鹈鹕饿瘦恢复普通形态（安全缩容回 4×4）
+        -- 接管胖鹈鹕饿瘦恢复普通形态（安全缩容回 4×4 / 5×5）
         if inst.components.hunger then
             inst.components.hunger:SetOnStarve(function(self)
                 if self.PackimState == "FAT" then
@@ -972,11 +1041,12 @@ if CFG_PACKIM then
 end
 
 -- ============================================================================
--- 7. 哈姆雷特鸟箱（ro_bin）：3×3 → 4×4 (16格)
+-- 7. 哈姆雷特鸟箱（ro_bin）：一档 4×4 (16格)，二档 5×5 (25格)
 -- ============================================================================
-if CFG_RO_BIN then
+local PRESET_RO_BIN = SelectTierPreset(CFG_RO_BIN, PRESET_4X4, PRESET_5X5)
+if PRESET_RO_BIN ~= nil then
     AddPrefabPostInit("ro_bin", function(inst)
-        ApplyContainerPreset(inst, PRESET_4X4)
+        ApplyContainerPreset(inst, PRESET_RO_BIN)
     end)
 end
 

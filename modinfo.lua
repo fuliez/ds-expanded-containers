@@ -1,7 +1,7 @@
 name = "箱子与冰箱扩容"
-description = "提供全 DLC 储物箱、冰箱、各类背包以及跟随宠物箱的温和扩容方案：\n\n• 普通木箱 / 冰箱：默认扩容至 4×4（16格），可选 5×5（25格）或切回原版 3×3（9格）\n• 各类背包扩容（默认开启）：全 DLC 背包统一增加 4 格——草编包 4→8格（2×4），普通背包/保鲜包/海上麻袋/海盗包/厨师包 8→12格（2×6），旋涡斗篷 10→14格（2×7），猪皮包 12→16格（2×8 防遮挡微缩），坎普斯背包 14→18格（3×6 矩形保原尺寸），可设为不含旋涡斗篷或关闭\n• 其他可选箱子与宠物箱（默认原版，按需开启）：龙鳞箱/树根箱 4×5、水上木箱/鸟箱 4×4、软木桶 2×5、野外与Boss宝箱、切斯特与海难鹈鹕（保持原版 9 格材料升级机制）\n\n完美兼容「独立背包装备槽」「整合背包模式」「背包右键整理」与「附近取材制作」，缩容自动迁移防丢物。"
+description = "提供全 DLC 储物箱、冰箱、跟随宠物箱与各类背包的灵活扩容方案：\n\n• 全部箱子与宠物箱均支持「原版 / 一档 / 二档」三档自由切换：\n  - 普通木箱 / 冰箱（默认一档）：原版 3×3 → 4×4 (16格) / 5×5 (25格)\n  - 龙鳞箱 / 树根箱（默认原版）：原版 3×4 → 4×5 (20格) / 6×5 (30格)\n  - 水上木箱 / 鸟箱（默认原版）：原版 3×3 → 4×4 (16格) / 5×5 (25格)\n  - 软木桶（默认原版）：原版 1×4 → 2×5 (10格) / 3×6 (18格)\n  - 野外与Boss宝箱、切斯特、海难鹈鹕（默认原版）：同步支持一档 (4×4/4×5) 与二档 (5×5/6×5)，切斯特与火鹈鹕均保持原版 9 格升级成本\n• 各类背包扩容（默认开启）：全 DLC 背包与旋涡斗篷统一 +4 格（支持不含斗篷或关闭），防遮挡智能布局\n\n完美兼容「独立背包装备槽」「整合背包模式」「背包右键整理」与「附近取材制作」，任意箱包降容均自动有序迁移防丢物。"
 author = "fuliez"
-version = "1.1.0"
+version = "1.2.0"
 forumthread = ""
 
 -- 饥荒单机版（含 WeGame / Steam 全 DLC）固定为 API Version 6
@@ -57,6 +57,7 @@ configuration_options =
         {
             { description = "原版 3×4 (12格)", data = false },
             { description = "4×5 (20格)", data = true },
+            { description = "6×5 (30格)", data = "tier2" },
         },
         default = false,
     },
@@ -67,6 +68,7 @@ configuration_options =
         {
             { description = "原版 3×3 (9格)", data = false },
             { description = "4×4 (16格)", data = true },
+            { description = "5×5 (25格)", data = "tier2" },
         },
         default = false,
     },
@@ -77,6 +79,7 @@ configuration_options =
         {
             { description = "原版 1×4 (4格)", data = false },
             { description = "2×5 (10格)", data = true },
+            { description = "3×6 (18格)", data = "tier2" },
         },
         default = false,
     },
@@ -87,6 +90,7 @@ configuration_options =
         {
             { description = "原版 3×4 (12格)", data = false },
             { description = "4×5 (20格)", data = true },
+            { description = "6×5 (30格)", data = "tier2" },
         },
         default = false,
     },
@@ -96,7 +100,8 @@ configuration_options =
         options =
         {
             { description = "原版大小", data = false },
-            { description = "+1行1列", data = true },
+            { description = "一档 4×4/4×5", data = true },
+            { description = "二档 5×5/6×5", data = "tier2" },
         },
         default = false,
     },
@@ -107,6 +112,7 @@ configuration_options =
         {
             { description = "原版 3×3/3×4", data = false },
             { description = "4×4 / 影切4×5", data = true },
+            { description = "5×5 / 影切6×5", data = "tier2" },
         },
         default = false,
     },
@@ -117,6 +123,7 @@ configuration_options =
         {
             { description = "原版 3×3/3×4", data = false },
             { description = "4×4 / 胖鹈鹕4×5", data = true },
+            { description = "5×5 / 胖鹈鹕6×5", data = "tier2" },
         },
         default = false,
     },
@@ -127,6 +134,7 @@ configuration_options =
         {
             { description = "原版 3×3 (9格)", data = false },
             { description = "4×4 (16格)", data = true },
+            { description = "5×5 (25格)", data = "tier2" },
         },
         default = false,
     },
